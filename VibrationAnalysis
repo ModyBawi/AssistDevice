@@ -1,0 +1,66 @@
+clc; clear; close all;
+
+%% System information
+m_total = 18.1437;      
+n_shocks = 2;           
+m = m_total;            
+
+%% Shock data
+shock_name = ["45 lb / 2 in", "50 lb / 30 mm", "150 lb / 30 mm", "250 lb / 18 mm"];
+
+F_lb = [22, 50, 150, 250];          
+def_in = [2, 30/25.4, 30/25.4, 30/25.4];   
+
+%% Convert stiffness
+k_each_lbin = F_lb ./ def_in;
+k_each_Nm = k_each_lbin * 175.1268;
+k_total = n_shocks * k_each_Nm;
+
+%% Natural frequency
+wn = sqrt(k_total ./ m);       
+fn = wn ./ (2*pi);             
+
+%% Frequency range
+f = linspace(0.1, 20, 1000);   
+zeta = 0.7;    % Damping Ratio                
+
+figure;
+hold on; grid on;
+
+h = gobjects(length(k_total),1); % FIX: store handles
+
+for i = 1:length(k_total)
+
+    r = f ./ fn(i);
+
+    Td = sqrt((1 + (2*zeta*r).^2) ./ ((1 - r.^2).^2 + (2*zeta*r).^2));
+
+    h(i) = plot(f, Td, 'LineWidth', 2); % FIX
+
+    % Find isolation start
+    idx = find(Td < 1, 1, 'first');
+    if ~isempty(idx)
+        f_iso(i) = f(idx);
+        xline(f_iso(i), '--');
+    else
+        f_iso(i) = NaN;
+    end
+end
+
+yline(1, 'k--', 'Isolation Boundary');
+
+xlabel('Excitation Frequency, f (Hz)');
+ylabel('Transmissibility, T_d');
+title('Shock Isolation Comparison');
+
+legend(h, shock_name, 'Location', 'best'); % FIX
+
+%% -------- TABLE OUTPUT --------
+fprintf('\nShock Comparison Results:\n');
+fprintf('------------------------------------------------------\n');
+fprintf('%20s %12s %12s %12s\n', 'Shock', 'k lb/in', 'fn Hz', 'Iso starts Hz');
+
+for i = 1:length(shock_name)
+    fprintf('%20s %12.2f %12.2f %12.2f\n', ...
+        shock_name(i), k_each_lbin(i), fn(i), f_iso(i));
+end    
